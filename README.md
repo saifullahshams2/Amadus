@@ -71,6 +71,8 @@ The built-in 4-step wizard will automatically:
 - Run migrations, seed global airports & airline reference datasets, and provision your **single** application account.
 - Permanently lock the installer for security once completed.
 
+> **Prefer Docker?** See [DOCKER.md](DOCKER.md) for running the lightweight PHP 8.5 container image (`ghcr.io/saifullahshams2/amadus:v0.2.2`) on port `9090` with SQLite (default) or MySQL.
+
 > **Prefer the command line?** Run the headless installer in your terminal. A password of at least 6 characters is **required** (there is no default password):
 > ```bash
 > php artisan app:install --username=agent --email=agent@example.com --password='choose-a-strong-one' --app-url=https://your-domain.com

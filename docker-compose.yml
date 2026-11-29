@@ -1,0 +1,38 @@
+services:
+  amadus:
+    image: ghcr.io/saifullahshams2/amadus:v0.2.2
+    container_name: amadus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - amadus_storage:/var/www/html/storage
+      - amadus_database:/var/www/html/database
+    # Default database is SQLite (zero configuration).
+    # For MySQL (2nd option), uncomment the environment variables and mysql service below:
+    # environment:
+    #   DB_CONNECTION: mysql
+    #   DB_HOST: mysql
+    #   DB_PORT: 3306
+    #   DB_DATABASE: amadus
+    #   DB_USERNAME: amadus
+    #   DB_PASSWORD: secret
+    # depends_on:
+    #   - mysql
+
+  # mysql:
+  #   image: mysql:8.0
+  #   container_name: amadus-mysql
+  #   restart: unless-stopped
+  #   environment:
+  #     MYSQL_DATABASE: amadus
+  #     MYSQL_USER: amadus
+  #     MYSQL_PASSWORD: secret
+  #     MYSQL_ROOT_PASSWORD: rootsecret
+  #   volumes:
+  #     - amadus_mysql:/var/lib/mysql
+
+volumes:
+  amadus_storage:
+  amadus_database:
+  # amadus_mysql:
