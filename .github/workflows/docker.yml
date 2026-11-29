@@ -29,11 +29,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/saifullahshams2/amadus
+          images: |
+            ghcr.io/saifullahshams2/amadus
+            ${{ secrets.DOCKERHUB_USERNAME }}/amadus
           tags: |
             type=raw,value=${{ github.event.inputs.tag || github.ref_name }}
             type=raw,value=latest
