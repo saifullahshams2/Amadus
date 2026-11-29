@@ -12,6 +12,7 @@ Replicates the authentic **Amadus Selling Platform Connect** cryptic terminal ex
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-v4-38bdf8?logo=tailwind-css)](https://tailwindcss.com/)
 [![Alpine.js](https://img.shields.io/badge/Alpine.js-3.x-8bc0d0?logo=alpine.js)](https://alpinejs.dev/)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20MySQL%20%7C%20MariaDB-green?logo=sqlite)](https://sqlite.org/)
+[![Docker](https://img.shields.io/badge/Docker-GHCR%20Image-2496ed?logo=docker)](DOCKER.md)
 [![Vibe Coded](https://img.shields.io/badge/Built%20With-AI%20%26%20Vibe%20Coding-8a2be2.svg)](#-built-with-ai--vibe-coding)
 
 </div>
@@ -46,7 +47,27 @@ Replicates the authentic **Amadus Selling Platform Connect** cryptic terminal ex
 
 ---
 
-## 🚀 Automated Installation & Deployment (Recommended)
+## 🐳 Docker Deployment (Fastest)
+
+Run Amadus in a lightweight **PHP 8.5 + Nginx (Alpine)** container on port **`9090`** with **SQLite** by default (**MySQL** supported as a second option) and **zero reverse-proxy config** required (`TRUSTED_PROXIES=*` enabled out of the box):
+
+```bash
+docker run -d \
+  --name amadus \
+  -p 9090:9090 \
+  -v amadus_storage:/var/www/html/storage \
+  -v amadus_database:/var/www/html/database \
+  --restart unless-stopped \
+  ghcr.io/saifullahshams2/amadus:v0.2.2
+```
+
+Then open `http://your-server-ip:9090` (or your reverse-proxied domain) to complete the `/install` wizard.
+
+👉 **Full Docker & Docker Compose guide (including MySQL & reverse proxy setup):** [DOCKER.md](DOCKER.md)
+
+---
+
+## 🚀 Automated Installation & Deployment (ZIP Release)
 
 Production releases are packaged as standalone archives containing all backend vendor packages and pre-compiled assets. No manual build tools, Node.js, or Composer commands are required on your server.
 
@@ -70,8 +91,6 @@ The built-in 4-step wizard will automatically:
 - Auto-detect your application domain (`APP_URL`) for secure redirects and email notifications.
 - Run migrations, seed global airports & airline reference datasets, and provision your **single** application account.
 - Permanently lock the installer for security once completed.
-
-> **Prefer Docker?** See [DOCKER.md](DOCKER.md) for running the lightweight PHP 8.5 container image (`ghcr.io/saifullahshams2/amadus:v0.2.2`) on port `9090` with SQLite (default) or MySQL.
 
 > **Prefer the command line?** Run the headless installer in your terminal. A password of at least 6 characters is **required** (there is no default password):
 > ```bash
