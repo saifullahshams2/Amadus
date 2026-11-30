@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amadus — Amadeus Training Simulator (1A)</title>
+<meta name="description" content="A single-user, browser-based Amadeus GDS terminal simulator for ticketing agents and aviation students. Real PNR workflows, fare pricing, and e-ticket issuance in one Docker container.">
+<style>
+  /* HeroUI v3-inspired oklch design tokens */
+  :root {
+    --white: oklch(100% 0 0);
+    --snow: oklch(0.9911 0 0);
+    --eclipse: oklch(0.2103 0.0059 285.89);
+
+    --background: oklch(0.9702 0 0);
+    --foreground: var(--eclipse);
+    --surface: var(--white);
+    --surface-secondary: oklch(0.952 0.003 286);
+    --muted: oklch(0.49 0.01 286);
+
+    --accent: oklch(0.6204 0.195 253.83);
+    --accent-hover: oklch(0.56 0.2 253.83);
+    --accent-soft: oklch(0.6204 0.195 253.83 / 0.12);
+    --accent-foreground: var(--snow);
+    --success: oklch(0.62 0.17 150.81);
+
+    --border: oklch(0.89 0.005 286);
+    --separator: oklch(0.92 0.004 286);
+    --radius: 0.75rem;
+    --radius-lg: 1rem;
+    --surface-shadow: 0 1px 2px 0 oklch(0.2 0.01 286 / 0.04), 0 4px 12px -2px oklch(0.2 0.01 286 / 0.04);
+  }
+
+  html[data-theme="dark"] {
+    --background: oklch(12% 0.005 285.823);
+    --foreground: var(--snow);
+    --surface: oklch(0.2103 0.0059 285.89);
+    --surface-secondary: oklch(0.257 0.0037 286.14);
+    --muted: oklch(70.5% 0.015 286.067);
+
+    --accent: oklch(0.65 0.19 253.83);
+    --accent-hover: oklch(0.7 0.18 253.83);
+    --accent-soft: oklch(0.65 0.19 253.83 / 0.16);
+    --success: oklch(0.7329 0.1935 150.81);
+
+    --border: oklch(28% 0.006 286.033);
+    --separator: oklch(25% 0.006 286.033);
+    --surface-shadow: 0 0 0 1px oklch(100% 0 0 / 0.04) inset;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  a { color: inherit; }
+  code, kbd, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* Header / Navbar */
+  .navbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    background: color-mix(in oklch, var(--background) 85%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--separator);
+  }
+  .navbar__inner {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 14px;
+  }
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 650;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+  .brand__icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 0.6rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .brand__icon svg { width: 18px; height: 18px; }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-link {
+    padding: 6px 12px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .nav-link:hover {
+    color: var(--foreground);
+    background: var(--surface-secondary);
+  }
+
+  /* Buttons (HeroUI semantic variants) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .btn--primary {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .btn--primary:hover { background: var(--accent-hover); }
+  .btn--secondary {
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border);
+    box-shadow: var(--surface-shadow);
+  }
+  .btn--secondary:hover { background: var(--surface-secondary); }
+  .btn--sm {
+    padding: 6px 12px;
+    font-size: 0.8125rem;
+  }
+  .btn--icon {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    background: var(--surface);
+    color: var(--muted);
+    border-color: var(--border);
+  }
+  .btn--icon:hover {
+    color: var(--foreground);
+    background: var(--surface-secondary);
+  }
+
+  /* Chip / Eyebrow */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .chip__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--accent);
+  }
+
+  /* Hero */
+  .hero {
+    padding: clamp(52px, 7vw, 84px) 0 clamp(36px, 5vw, 56px);
+    text-align: center;
+  }
+  .hero h1 {
+    margin: 18px auto 16px;
+    max-width: 23ch;
+    font-size: clamp(1.9rem, 4.2vw, 3.15rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .hero__lede {
+    margin: 0 auto 28px;
+    max-width: 56ch;
+    font-size: 1.0625rem;
+    color: var(--muted);
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  /* Terminal Preview Card */
+  .terminal-card {
+    margin-bottom: clamp(48px, 7vw, 72px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--surface-shadow);
+    overflow: hidden;
+  }
+  .terminal-card__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--separator);
+    background: var(--surface-secondary);
+  }
+  .terminal-card__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .terminal-dots {
+    display: flex;
+    gap: 6px;
+  }
+  .terminal-dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--border);
+  }
+  .crt-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .crt-switch button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .crt-switch button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .terminal-screen {
+    margin: 0;
+    padding: 20px 22px;
+    font-size: 0.8125rem;
+    line-height: 1.65;
+    overflow-x: auto;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .terminal-screen[data-crt="green"] {
+    background: #0a140d;
+    color: #5ee67a;
+  }
+  .terminal-screen[data-crt="amber"] {
+    background: #140f07;
+    color: #f6b348;
+  }
+  .terminal-screen[data-crt="dark"] {
+    background: #111318;
+    color: #e4e7ec;
+  }
+  .terminal-screen .dim { opacity: 0.65; }
+
+  /* Section Headings */
+  .section {
+    padding: clamp(40px, 6vw, 64px) 0;
+  }
+  .section__head {
+    margin-bottom: 32px;
+    text-align: center;
+  }
+  .section__head h2 {
+    margin: 12px auto 8px;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .section__head p {
+    margin: 0 auto;
+    max-width: 58ch;
+    color: var(--muted);
+  }
+
+  /* Compound Cards (HeroUI Card concept) */
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--surface-shadow);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .card:hover {
+    border-color: color-mix(in oklch, var(--accent) 40%, var(--border));
+  }
+  .card__header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .card__icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .card__icon svg { width: 20px; height: 20px; }
+  .card__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+  .card__description {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .card__description code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--surface-secondary);
+    font-size: 0.8125rem;
+    color: var(--foreground);
+  }
+
+  /* Commands Table Card */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--surface-shadow);
+    overflow: hidden;
+  }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+  th {
+    padding: 12px 18px;
+    background: var(--surface-secondary);
+    border-bottom: 1px solid var(--separator);
+    font-size: 0.75rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  td {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--separator);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: 0; }
+  .kbd {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  /* HeroUI Tabs for Install */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: fit-content;
+    padding: 4px;
+    border-radius: 9999px;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+    gap: 4px;
+    margin: 0 auto 20px;
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 16px;
+    border-radius: 9999px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .tab[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 1px 3px oklch(0 0 0 / 0.08);
+  }
+  .tab-panel[hidden] { display: none; }
+
+  .shell {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--surface-shadow);
+    overflow: hidden;
+  }
+  .shell pre {
+    margin: 0;
+    padding: 20px 22px;
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    color: var(--foreground);
+    overflow-x: auto;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
+  .note-row {
+    margin: 14px 0 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .note-row a {
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .reqs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .req-box {
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .req-box strong {
+    display: block;
+    font-size: 0.8125rem;
+    margin-bottom: 2px;
+  }
+  .req-box span {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 32px;
+    border-top: 1px solid var(--separator);
+    padding: 28px 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .foot__links {
+    display: flex;
+    gap: 18px;
+  }
+  .foot a { text-decoration: none; }
+  .foot a:hover { color: var(--foreground); }
+
+  @media (max-width: 960px) {
+    .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    .reqs-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 18px; }
+    .navbar__inner { padding: 12px 18px; gap: 12px; }
+    .nav-link--hide-sm { display: none; }
+    .grid-3 { grid-template-columns: 1fr; gap: 16px; }
+    .card { padding: 22px; }
+    .hero__actions { flex-direction: column; align-items: stretch; }
+    .hero__actions .btn { width: 100%; }
+    .terminal-card__bar { padding: 12px 14px; }
+    .terminal-screen { padding: 16px; font-size: 0.75rem; }
+    .tabs { border-radius: var(--radius); width: 100%; }
+    .tab { flex: 1 1 auto; text-align: center; padding: 7px 12px; font-size: 0.8125rem; }
+    th, td { padding: 10px 12px; font-size: 0.8125rem; }
+    .shell pre { padding: 18px 16px; padding-top: 48px; font-size: 0.75rem; }
+    .foot { flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<header class="navbar">
+  <div class="wrap navbar__inner">
+    <a class="brand" href="#">
+      <span class="brand__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 13l18-7-7 18-2.5-7.5L3 13z"/></svg>
+      </span>
+      Amadus
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a class="nav-link nav-link--hide-sm" href="#features">Features</a>
+      <a class="nav-link nav-link--hide-sm" href="#commands">Commands</a>
+      <a class="nav-link nav-link--hide-sm" href="#install">Install</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn--icon" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+        <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+      <a class="btn btn--secondary btn--sm" href="https://github.com/saifullahshams2/amadus">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="chip"><span class="chip__dot" aria-hidden="true"></span>Open source · Self-hosted · Single-user</span>
+      <h1>Practice Amadeus ticketing in your browser.</h1>
+      <p class="hero__lede">A high-fidelity GDS terminal simulator (1A) for ticketing agents and aviation students. Authentic cryptic commands, P.R.I.N.T. validation, fare pricing, and e-ticket issuance — with zero external services.</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="#install">
+          Run with Docker
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn--secondary" href="#commands">Cryptic commands</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-label="Terminal preview">
+    <div class="terminal-card">
+      <div class="terminal-card__bar">
+        <div class="terminal-card__title">
+          <span class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          Work Area A · Altéa Cryptic Terminal
+        </div>
+        <div class="crt-switch" role="group" aria-label="Terminal display theme">
+          <button type="button" data-crt-btn="green" aria-pressed="true">CRT Green</button>
+          <button type="button" data-crt-btn="amber" aria-pressed="false">CRT Amber</button>
+          <button type="button" data-crt-btn="dark" aria-pressed="false">Modern Dark</button>
+        </div>
+      </div>
+      <pre class="terminal-screen" id="crt-preview" data-crt="green"><span class="dim">&gt;</span> AN15DECLHRJFK
+** AMADUS AVAILABILITY - AN ** LHR LONDON.GB        15DEC 0000
+ 1  BA 175  J9 C9 D9 Y9 B9 H9  LHR 5 JFK 7  1040   1335  0/77W  07:55
+ 2  VS 003  J7 C5 Y9 B9 M9 Q9  LHR 3 JFK 4  0930   1235  0/351  08:05
+<span class="dim">&gt;</span> SS1Y1
+ 1  BA 175 Y 15DEC 2 LHRJFK HK1       1040 1335   15DEC  E  BA/Z8P3X9
+<span class="dim">&gt;</span> NM1SMITH/JOHN MR
+<span class="dim">&gt;</span> AP LON 44-20-7946-0123 · TKOK · RF PASSENGER
+<span class="dim">&gt;</span> FXP
+01 SMITH/JOHN MR       USD   642.00  TST00001  LHR BA JFK YLOX2GB
+<span class="dim">&gt;</span> FP CASH · TTP
+OK ETICKET ISSUED - 125-4829104721</pre>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section__head">
+        <span class="chip">Capabilities</span>
+        <h2>Built for realistic GDS practice.</h2>
+        <p>Everything needed to learn cryptic entries, PNR construction, fare quoting, and ticketing in one private instance.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>
+            </span>
+            <h3 class="card__title">Cryptic terminal (A–F)</h3>
+          </div>
+          <p class="card__description">Six independent work areas with command history recall and CRT Green, CRT Amber, or Modern Dark display themes.</p>
+        </article>
+
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4V8z"/><path d="M13 6v12" stroke-dasharray="2 2.5"/></svg>
+            </span>
+            <h3 class="card__title">Full PNR lifecycle</h3>
+          </div>
+          <p class="card__description">Enforces <strong>P.R.I.N.T.</strong> validation, 6-char Record Locators, TST pricing (<code>FXP</code>/<code>FXX</code>), Form of Payment, and 13-digit e-tickets (<code>TTP</code>).</p>
+        </article>
+
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+            </span>
+            <h3 class="card__title">Real aviation datasets</h3>
+          </div>
+          <p class="card__description">Pre-seeded with <strong>6,071 airports</strong> (IATA/ICAO), <strong>992 airlines</strong> with real ticket prefixes, and <strong>44 aircraft</strong> equipment types.</p>
+        </article>
+
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            </span>
+            <h3 class="card__title">Drills &amp; syntax validator</h3>
+          </div>
+          <p class="card__description">Live command syntax checker, active-PNR compliance meters, custom drill builder, and dashboard learning analytics.</p>
+        </article>
+
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <h3 class="card__title">Single-user &amp; private</h3>
+          </div>
+          <p class="card__description">Designed for one account per installation — no public registration or multi-tenant clutter. Locks <code>/install</code> after setup.</p>
+        </article>
+
+        <article class="card">
+          <div class="card__header">
+            <span class="card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            </span>
+            <h3 class="card__title">Automated installer</h3>
+          </div>
+          <p class="card__description">4-step web wizard at <code>/install</code> or headless CLI (<code>php artisan app:install</code>) with automatic domain and DB detection.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="commands">
+    <div class="wrap">
+      <div class="section__head">
+        <span class="chip">Reference</span>
+        <h2>Essential cryptic commands</h2>
+        <p>Core Selling Platform Connect entries supported out of the box across availability, PNR creation, pricing, and queues.</p>
+      </div>
+      <div class="table-card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Command</th>
+                <th>Action</th>
+                <th>Example</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="kbd">JI</span> / <span class="kbd">SI</span> / <span class="kbd">SO</span></td>
+                <td>Sign in with duty code / Sign out of terminal session</td>
+                <td><code>JI*1234AB/GS</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">DAN</span> / <span class="kbd">DNA</span> / <span class="kbd">DNE</span></td>
+                <td>Decode Airport, Airline, or Aircraft equipment</td>
+                <td><code>DAN LHR</code>, <code>DNA BA</code>, <code>DNE 77W</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">AN</span></td>
+                <td>Neutral flight availability display</td>
+                <td><code>AN15DECLHRJFK</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">SS</span></td>
+                <td>Short sell flight seats from availability</td>
+                <td><code>SS1Y1</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">NM</span> / <span class="kbd">AP</span> / <span class="kbd">APE</span></td>
+                <td>Passenger name, phone contact, and email</td>
+                <td><code>NM1SMITH/JOHN MR</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">TKTL</span> / <span class="kbd">TKOK</span> / <span class="kbd">RF</span></td>
+                <td>Ticketing time limit, Ticket OK, and Received From</td>
+                <td><code>TKOK</code>, <code>RF PASSENGER</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">FXP</span> / <span class="kbd">FXX</span> / <span class="kbd">FP</span></td>
+                <td>Price itinerary (with/without TST) &amp; Form of Payment</td>
+                <td><code>FXP</code>, <code>FP CASH</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">ET</span> / <span class="kbd">ER</span> / <span class="kbd">RT</span></td>
+                <td>End transaction, End &amp; redisplay, or Retrieve PNR</td>
+                <td><code>ER</code>, <code>RT Z8P3X9</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">TTP</span> / <span class="kbd">TWD</span></td>
+                <td>Issue electronic ticket / Display e-ticket record</td>
+                <td><code>TTP</code>, <code>TWD</code></td>
+              </tr>
+              <tr>
+                <td><span class="kbd">QS</span> / <span class="kbd">Q&lt;num&gt;</span> / <span class="kbd">HE</span></td>
+                <td>Queue bank sign-in, queue access, and help directory</td>
+                <td><code>QS</code>, <code>Q1</code>, <code>HE</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="wrap">
+      <div class="section__head">
+        <span class="chip">Quick start</span>
+        <h2>Deploy in one command.</h2>
+        <p>Run Amadus with Docker or Download and extract a standalone ZIP release on shared/VPS hosting, or build locally from source.</p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Installation methods">
+        <button class="tab" role="tab" aria-selected="true" aria-controls="panel-docker" id="tab-docker" type="button">Docker (Fastest)</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-zip" id="tab-zip" type="button">ZIP Release</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-dev" id="tab-dev" type="button">Local Dev</button>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-docker" aria-labelledby="tab-docker">
+        <div class="shell">
+          <button class="btn btn--secondary btn--sm copy-btn" data-copy="docker-cmd" type="button">Copy</button>
+          <pre id="docker-cmd">docker run -d \
+  --name amadus \
+  -p 9090:9090 \
+  -v amadus_storage:/var/www/html/storage \
+  -v amadus_database:/var/www/html/database \
+  --restart unless-stopped \
+  ghcr.io/saifullahshams2/amadus:v0.2.2</pre>
+        </div>
+        <p class="note-row">Open <code>http://localhost:9090/install</code> to create your single account. Need MySQL or a reverse proxy? Read the <a href="https://github.com/saifullahshams2/amadus/blob/main/DOCKER.md">Docker guide</a>.</p>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-zip" aria-labelledby="tab-zip" hidden>
+        <div class="shell">
+          <button class="btn btn--secondary btn--sm copy-btn" data-copy="zip-cmd" type="button">Copy</button>
+          <pre id="zip-cmd"># 1. Download amadus-vX.X.X.zip from GitHub Releases and extract
+# 2. Point your web server document root to public/
+# 3. Ensure storage and cache directories are writable:
+chmod -R 775 storage bootstrap/cache
+
+# 4. Open https://your-domain.com/install in your browser
+#    or run the headless CLI installer:
+php artisan app:install --username=agent --email=agent@example.com --password='your-password'</pre>
+        </div>
+        <p class="note-row">Production ZIP archives include pre-compiled assets and vendor packages — no Node.js or Composer needed on the server.</p>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-dev" aria-labelledby="tab-dev" hidden>
+        <div class="shell">
+          <button class="btn btn--secondary btn--sm copy-btn" data-copy="dev-cmd" type="button">Copy</button>
+          <pre id="dev-cmd">git clone https://github.com/saifullahshams2/amadus.git
+cd amadus
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+npm run build
+php artisan app:install --password='a-strong-password'
+php artisan serve</pre>
+        </div>
+        <p class="note-row">Uses Tailwind CSS v4 and Alpine.js bundled locally via Vite. Open <code>http://localhost:8000</code> once started.</p>
+      </div>
+
+      <div class="reqs-grid" aria-label="System requirements">
+        <div class="req-box">
+          <strong>Runtime</strong>
+          <span>PHP 8.5+ with PDO, OpenSSL, Mbstring, XML, cURL, Fileinfo</span>
+        </div>
+        <div class="req-box">
+          <strong>Database</strong>
+          <span>SQLite 3.35+ (default), MySQL 8.0+, or MariaDB 10.5+</span>
+        </div>
+        <div class="req-box">
+          <strong>Web Server</strong>
+          <span>Docker Alpine (Nginx + PHP-FPM), Nginx 1.20+, or Apache 2.4+</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>Amadus is open source under the MIT License. Not affiliated with Amadeus IT Group.</span>
+    <div class="foot__links">
+      <a href="https://github.com/saifullahshams2/amadus">GitHub</a>
+      <a href="https://github.com/saifullahshams2/amadus/blob/main/DOCKER.md">Docker Guide</a>
+      <a href="https://github.com/saifullahshams2/amadus/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Theme toggle (light/dark)
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('theme-toggle');
+  const savedTheme = localStorage.getItem('amadus-site-theme');
+  if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    root.setAttribute('data-theme', 'dark');
+  }
+  themeBtn.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('amadus-site-theme', next);
+  });
+
+  // CRT preview theme switcher
+  const crtScreen = document.getElementById('crt-preview');
+  document.querySelectorAll('[data-crt-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      crtScreen.setAttribute('data-crt', btn.dataset.crtBtn);
+      document.querySelectorAll('[data-crt-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+
+  // Install method tabs
+  const tabs = document.querySelectorAll('[role="tab"]');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => {
+        t.setAttribute('aria-selected', String(t === tab));
+        document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
+      });
+    });
+  });
+
+  // Copy buttons
+  document.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).innerText.trim());
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+    });
+  });
+</script>
+</body>
+</html>
