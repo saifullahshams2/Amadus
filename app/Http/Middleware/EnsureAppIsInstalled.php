@@ -56,6 +56,18 @@ class EnsureAppIsInstalled
             return redirect()->route('login')->with('info', 'Application is already installed and installer is locked.');
         }
 
+        if ($isInstallRoute) {
+            $token = config('app.installer_token');
+
+            if (! is_string($token) || $token === '') {
+                abort(403, 'Set INSTALLER_TOKEN to enable browser setup, or run php artisan app:install.');
+            }
+
+            if ($request->getUser() !== 'installer' || ! hash_equals($token, (string) $request->getPassword())) {
+                return response('Installer credentials required.', 401, ['WWW-Authenticate' => 'Basic realm="Amadus installer"']);
+            }
+        }
+
         // If not installed and trying to access regular application pages, redirect to installer
         if (! $isInstalled && ! $isInstallRoute) {
             // Exempt health check, static files or debug endpoints if needed

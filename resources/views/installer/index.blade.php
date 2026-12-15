@@ -485,8 +485,8 @@
             dbConfig: {
                 driver: '{{ $defaultDriver ?? "sqlite" }}',
                 database_path: 'database/database.sqlite',
-                host: '127.0.0.1',
-                port: 3306,
+                host: @js($mysqlHost),
+                port: @js($mysqlPort),
                 database: 'amadeus_gds',
                 username: 'root',
                 password: '',

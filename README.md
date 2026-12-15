@@ -49,19 +49,14 @@ Replicates the authentic **Amadus Selling Platform Connect** cryptic terminal ex
 
 ## 🐳 Docker Deployment (Fastest)
 
-Run Amadus in a lightweight **PHP 8.5 + Nginx (Alpine)** container on port **`9090`** with **SQLite** by default (**MySQL** supported as a second option) and **zero reverse-proxy config** required (`TRUSTED_PROXIES=*` enabled out of the box):
+From this checkout, build the PHP 8.5 and Nginx image and provision the account locally. The default database is SQLite.
 
 ```bash
-docker run -d \
-  --name amadus \
-  -p 9090:9090 \
-  -v amadus_storage:/var/www/html/storage \
-  -v amadus_database:/var/www/html/database \
-  --restart unless-stopped \
-  ghcr.io/saifullahshams2/amadus:v0.2.2
+docker compose up -d --build
+docker compose exec amadus php artisan app:install
 ```
 
-Then open `http://your-server-ip:9090` (or your reverse-proxied domain) to complete the `/install` wizard.
+For browser setup over HTTPS, set a random `INSTALLER_TOKEN` before starting Compose. Sign in to the installer prompt as `installer` with that token. MySQL setup uses the destination configured in `DB_HOST` and `DB_PORT`.
 
 👉 **Full Docker & Docker Compose guide (including MySQL & reverse proxy setup):** [DOCKER.md](DOCKER.md)
 
@@ -81,7 +76,7 @@ Production releases are packaged as standalone archives containing all backend v
    ```
 
 ### 2. Run Automatic Web Setup Wizard
-Open your domain in any browser:
+Copy `.env.example` to `.env` on a fresh install and run `php artisan key:generate`. Set `INSTALLER_TOKEN` in the server environment or `.env` to a random secret (for example, generated with `openssl rand -hex 32`). Open the setup page over HTTPS and use the username `installer` with that secret:
 ```text
 https://your-domain.com/install
 ```

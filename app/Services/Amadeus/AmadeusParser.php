@@ -1978,7 +1978,7 @@ class AmadeusParser
             return new CommandExecutionResult(['IGNORED'], $state, false, 'IG');
         }
         if ($input === 'IR') {
-            if (! empty($state['activePnr']['recordLocator'])) {
+            if ($userId !== 'guest' && ! empty($state['activePnr']['recordLocator'])) {
                 $dbPnr = Pnr::find($state['activePnr']['recordLocator']);
                 if ($dbPnr) {
                     $allowed = $dbPnr->user_id === $userId;
@@ -2244,16 +2244,10 @@ class AmadeusParser
             if (! empty($state['lastPnrList']) && isset($state['lastPnrList'][$lineIdx - 1])) {
                 $targetPnr = $state['lastPnrList'][$lineIdx - 1];
                 $rloc = $targetPnr['recordLocator'] ?? null;
-                if ($rloc) {
+                if ($userId !== 'guest' && $rloc) {
                     $dbPnr = Pnr::find($rloc);
-                    if ($dbPnr) {
-                        if ($userId === 'guest') {
-                            return new CommandExecutionResult(['SIGN IN REQUIRED TO RETRIEVE A STORED PNR'], $state, true, 'RT_UNAUTHENTICATED');
-                        }
-
-                        if ($dbPnr->user_id !== $userId) {
-                            return new CommandExecutionResult(['ACCESS RESTRICTED: PNR BELONGS TO ANOTHER USER'], $state, true, 'RT_UNAUTHORIZED');
-                        }
+                    if ($dbPnr && $dbPnr->user_id !== $userId) {
+                        return new CommandExecutionResult(['ACCESS RESTRICTED: PNR BELONGS TO ANOTHER USER'], $state, true, 'RT_UNAUTHORIZED');
                     }
                 }
                 $state['activePnr'] = $targetPnr;
@@ -2298,7 +2292,7 @@ class AmadeusParser
                 if (strlen($searchQuery) === 1) {
                     $matched = [];
                     $indexQuery = Pnr::where('user_id', $userId)->orderBy('updated_at', 'desc');
-                    $allPnrs = $indexQuery->limit(50)->get();
+                    $allPnrs = $userId === 'guest' ? [] : $indexQuery->limit(50)->get();
                     foreach ($allPnrs as $item) {
                         $p = $item->data_json;
                         if (! empty($p['passengers'])) {
@@ -2348,7 +2342,7 @@ class AmadeusParser
 
                 // Search by surname (e.g. RT/AHMED or RT/SINGH)
                 $query = Pnr::where('user_id', $userId)->orderBy('updated_at', 'desc');
-                $all = $query->limit(50)->get();
+                $all = $userId === 'guest' ? [] : $query->limit(50)->get();
                 $matchedPnrs = [];
 
                 foreach ($all as $item) {
@@ -2408,12 +2402,8 @@ class AmadeusParser
 
             // Direct locator lookup (e.g. RTXXXXXX or 12-digit numeric)
             if (strlen($arg) === 6 || strlen($arg) === 12) {
-                $dbPnr = Pnr::find($arg);
+                $dbPnr = $userId === 'guest' ? null : Pnr::find($arg);
                 if ($dbPnr) {
-                    if ($userId === 'guest') {
-                        return new CommandExecutionResult(['SIGN IN REQUIRED TO RETRIEVE A STORED PNR'], $state, true, 'RT_UNAUTHENTICATED');
-                    }
-
                     if ($dbPnr->user_id !== $userId) {
                         return new CommandExecutionResult(['ACCESS RESTRICTED: PNR BELONGS TO ANOTHER USER'], $state, true, 'RT_UNAUTHORIZED');
                     }

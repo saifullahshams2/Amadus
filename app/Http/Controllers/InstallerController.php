@@ -31,6 +31,8 @@ class InstallerController extends Controller
 
         return view('installer.index', [
             'requirements' => $requirements,
+            'mysqlHost' => config('database.connections.mysql.host'),
+            'mysqlPort' => (int) config('database.connections.mysql.port'),
             'defaultDriver' => config('database.default', 'sqlite'),
             'defaultAppUrl' => $defaultAppUrl,
         ]);
@@ -61,7 +63,7 @@ class InstallerController extends Controller
             'driver' => 'required|string|in:sqlite,mysql',
             'database_path' => 'nullable|string',
             'host' => 'nullable|string',
-            'port' => 'nullable|numeric',
+            'port' => 'bail|nullable|integer|between:1,65535',
             'database' => 'nullable|string',
             'username' => 'nullable|string',
             'password' => 'nullable|string',
@@ -127,8 +129,8 @@ class InstallerController extends Controller
             'database_path' => ['nullable', 'string', 'max:255', $this->noControlCharsRule()],
             'db_host' => ['nullable', 'string', 'max:255', $this->noControlCharsRule()],
             'host' => ['nullable', 'string', 'max:255', $this->noControlCharsRule()],
-            'db_port' => 'nullable|numeric',
-            'port' => 'nullable|numeric',
+            'db_port' => 'bail|nullable|integer|between:1,65535',
+            'port' => 'bail|nullable|integer|between:1,65535',
             'db_database' => 'nullable|string|max:100',
             'database' => 'nullable|string|max:100',
             'db_username' => ['nullable', 'string', 'max:100', $this->noControlCharsRule()],
@@ -136,7 +138,7 @@ class InstallerController extends Controller
 
             // User account credentials (ONLY this user is created)
             'name' => 'required|string|max:255',
-            'username' => 'required|string|min:3|max:50|alpha_dash',
+            'username' => 'required|string|min:3|max:50|alpha_dash|not_regex:/^(guest|system)$/i',
             'email' => 'required|email|max:255',
             'password' => 'required|string|min:6|confirmed',
             'office_id' => 'nullable|string|max:10',
@@ -150,7 +152,7 @@ class InstallerController extends Controller
                 return response()->json(['error' => $errorMessage, 'requirements' => $requirements], 422);
             }
 
-            return back()->withInput()->withErrors(['requirements' => $errorMessage]);
+            return back()->withErrors(['requirements' => $errorMessage]);
         }
 
         // 1. Determine & test database configuration
@@ -166,14 +168,14 @@ class InstallerController extends Controller
         ];
 
         // Test database connectivity
-        $testResult = $this->installerService->testDatabase($dbConfig);
+        $testResult = $this->installerService->testDatabase($dbConfig, createDatabase: true);
         if (! $testResult['success']) {
             $dbError = $testResult['error'] ?? 'Database connection failed.';
             if ($request->wantsJson()) {
                 return response()->json(['error' => $dbError, 'database_error' => true], 422);
             }
 
-            return back()->withInput()->withErrors(['database' => $dbError]);
+            return back()->withErrors(['database' => $dbError]);
         }
 
         // 2. Configure application domain / URL and database runtime connection

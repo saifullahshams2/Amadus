@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\SmtpSetting;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 
 class MailSettingsService
 {
@@ -15,7 +16,7 @@ class MailSettingsService
         '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24',
         '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24',
         '224.0.0.0/4', '240.0.0.0/4', '::1/128', 'fc00::/7', 'fe80::/10',
-        'ff00::/8',
+        'ff00::/8', '64:ff9b::/96', '64:ff9b:1::/48',
     ];
 
     /**
@@ -30,10 +31,9 @@ class MailSettingsService
             return;
         }
 
-        // Never dial known-internal addresses. Unresolvable hostnames are allowed
-        // here so they fail visibly as connection errors (generic to the caller).
-        if ($this->isBlockedHost((string) $settings->host)) {
-            return;
+        $address = $this->publicAddress((string) $settings->host);
+        if ($address === null || ! in_array($settings->port, [25, 465, 587, 2525], true)) {
+            throw new RuntimeException('SMTP destination is not permitted.');
         }
 
         $encryption = $settings->encryption ?: 'tls';
@@ -42,7 +42,8 @@ class MailSettingsService
         config([
             'mail.default' => 'smtp',
             'mail.mailers.smtp.scheme' => $scheme,
-            'mail.mailers.smtp.host' => $settings->host,
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.host' => str_contains($address, ':') ? "[{$address}]" : $address,
             'mail.mailers.smtp.port' => $settings->port,
             'mail.mailers.smtp.username' => $settings->username,
             'mail.mailers.smtp.password' => $settings->password,
@@ -55,63 +56,41 @@ class MailSettingsService
         ]);
 
         Mail::forgetMailers();
+
+        $stream = Mail::mailer('smtp')->getSymfonyTransport()->getStream();
+        $options = $stream->getStreamOptions();
+        $options['ssl']['peer_name'] = $settings->host;
+        $stream->setStreamOptions($options);
     }
 
-    /**
-     * Whether the host resolves only to public IP addresses. Rejects private,
-     * loopback and reserved ranges. Used before any SMTP connection is made.
-     */
     public function isPublicHost(string $host): bool
     {
-        $host = trim($host);
+        return $this->publicAddress($host) !== null;
+    }
 
-        if ($host === '') {
-            return false;
+    public function isBlockedHost(string $host): bool
+    {
+        return $this->publicAddress($host) === null;
+    }
+
+    protected function publicAddress(string $host): ?string
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return $this->isPublicIp($host) ? $host : null;
         }
 
-        if (filter_var($host, FILTER_VALIDATE_IP)) {
-            return $this->isPublicIp($host);
+        if (! filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+            return null;
         }
 
         $addresses = $this->resolveHost($host);
-
-        if ($addresses === []) {
-            return false;
-        }
-
         foreach ($addresses as $address) {
             if (! $this->isPublicIp($address)) {
-                return false;
+                return null;
             }
         }
 
-        return true;
-    }
-
-    /**
-     * Whether a host is definitely internal (IP literal or resolves to a
-     * private/reserved address). Unresolvable hostnames are not treated as
-     * blocked here; they are rejected later at connection time.
-     */
-    public function isBlockedHost(string $host): bool
-    {
-        $host = trim($host);
-
-        if ($host === '') {
-            return false;
-        }
-
-        if (filter_var($host, FILTER_VALIDATE_IP)) {
-            return ! $this->isPublicIp($host);
-        }
-
-        foreach ($this->resolveHost($host) as $address) {
-            if (! $this->isPublicIp($address)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $addresses[0] ?? null;
     }
 
     /**
@@ -121,18 +100,9 @@ class MailSettingsService
      */
     protected function resolveHost(string $host): array
     {
-        $addresses = gethostbynamel($host) ?: [];
+        $records = dns_get_record($host, DNS_A | DNS_AAAA) ?: [];
 
-        if ($addresses === [] && function_exists('dns_get_record')) {
-            $records = @dns_get_record($host, DNS_AAAA) ?: [];
-            foreach ($records as $record) {
-                if (! empty($record['ipv6'])) {
-                    $addresses[] = $record['ipv6'];
-                }
-            }
-        }
-
-        return array_values(array_filter($addresses));
+        return array_merge(array_column($records, 'ip'), array_column($records, 'ipv6'));
     }
 
     /**
@@ -140,12 +110,7 @@ class MailSettingsService
      */
     public function isPublicIp(string $ip): bool
     {
-        // Normalise IPv4-mapped IPv6 (::ffff:127.0.0.1).
-        if (str_starts_with(strtolower($ip), '::ffff:') && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            $ip = substr($ip, 7);
-        }
-
-        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE)) {
             return false;
         }
 

@@ -23,8 +23,7 @@ RUN composer install \
 FROM php:8.5-fpm-alpine
 
 ENV APP_ENV=production \
-    APP_DEBUG=false \
-    TRUSTED_PROXIES="*"
+    APP_DEBUG=false
 
 RUN apk add --no-cache \
         nginx \
@@ -56,7 +55,7 @@ COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
 
 # Run Laravel package discovery with production vendor
-RUN php artisan package:discover --ansi || true
+RUN php artisan package:discover --ansi --no-interaction && test ! -e .env
 
 # Nginx & entrypoint setup
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf

@@ -72,7 +72,7 @@ class ProfileController extends Controller
         // Reserved sentinels are used internally ('guest' session identity,
         // 'system' scenario owner) and must never be claimable.
         if (in_array($newUsername, ['guest', 'system'], true)) {
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->only('username'))->withErrors([
                 'username' => 'That user name is reserved.',
             ]);
         }
@@ -83,7 +83,7 @@ class ProfileController extends Controller
             ->exists();
 
         if ($taken) {
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->only('username'))->withErrors([
                 'username' => 'The user name has already been taken.',
             ]);
         }
@@ -172,6 +172,7 @@ class ProfileController extends Controller
         $this->authorizeSmtpOwner();
 
         $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
             'enabled' => ['required', 'boolean'],
             'host' => ['nullable', 'string', 'max:190', 'required_if:enabled,1'],
             'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
@@ -189,13 +190,13 @@ class ProfileController extends Controller
             $host = trim((string) ($validated['host'] ?? ''));
 
             if ($this->mailSettings->isBlockedHost($host)) {
-                return back()->withInput()->withErrors([
+                return back()->withInput($request->only('host', 'port', 'enabled', 'encryption', 'username', 'from_address', 'from_name'))->withErrors([
                     'host' => 'The SMTP host resolves to a private, loopback or reserved address and is not allowed.',
                 ]);
             }
 
             if (! in_array((int) ($validated['port'] ?? 587), [25, 465, 587, 2525], true)) {
-                return back()->withInput()->withErrors([
+                return back()->withInput($request->only('host', 'port', 'enabled', 'encryption', 'username', 'from_address', 'from_name'))->withErrors([
                     'port' => 'The SMTP port must be one of 25, 465, 587 or 2525.',
                 ]);
             }
@@ -227,8 +228,6 @@ class ProfileController extends Controller
 
         $settings->save();
 
-        $this->mailSettings->apply();
-
         return redirect()->route('profile.smtp')->with('status', 'SMTP settings saved successfully.');
     }
 
@@ -255,9 +254,8 @@ class ProfileController extends Controller
             'recipient' => ['nullable', 'email', 'max:190'],
         ]);
 
-        $this->mailSettings->apply();
-
         try {
+            $this->mailSettings->apply();
             Mail::send((new SmtpTestMail($settings))->to($recipient));
         } catch (\Throwable $e) {
             // Never reflect raw transport errors (banner/host/port oracles).

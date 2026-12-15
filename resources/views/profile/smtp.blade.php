@@ -77,6 +77,12 @@
                 </div>
             </div>
 
+            <div>
+                <label for="current_password" class="block text-xs font-semibold text-slate-700 mb-1.5">CURRENT ACCOUNT PASSWORD</label>
+                <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
+                       class="w-full bg-white border border-slate-300 text-slate-900 text-xs px-3.5 py-2.5 rounded-lg">
+            </div>
+
             <div class="pt-2 flex justify-end">
                 <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors shadow-sm">
                     Save SMTP Settings

@@ -147,7 +147,7 @@ class InstallerService
      * } $config
      * @return array{success: bool, message?: string, error?: string}
      */
-    public function testDatabase(array $config): array
+    public function testDatabase(array $config, bool $createDatabase = false): array
     {
         $driver = strtolower(trim($config['driver'] ?? 'sqlite'));
 
@@ -169,19 +169,12 @@ class InstallerService
             $path = $this->sanitizeSqlitePath($config['database_path'] ?? null);
             $dir = dirname($path);
 
-            if (! File::isDirectory($dir) && ! File::makeDirectory($dir, 0755, true, true)) {
-                return [
-                    'success' => false,
-                    'error' => "Cannot create SQLite database directory at [{$dir}]. Check permissions.",
-                ];
+            if (! is_writable(File::exists($path) ? $path : $dir)) {
+                return ['success' => false, 'error' => 'The SQLite database location is not writable.'];
             }
 
             try {
-                if (! File::exists($path)) {
-                    File::put($path, '');
-                }
-
-                $pdo = new PDO("sqlite:{$path}", null, null, [
+                $pdo = new PDO(File::exists($path) ? "sqlite:{$path}" : 'sqlite::memory:', null, null, [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 ]);
                 $pdo->query('SELECT 1');
@@ -211,6 +204,11 @@ class InstallerService
         $database = trim($config['database'] ?? 'amadeus_gds');
         $username = trim($config['username'] ?? 'root');
         $password = (string) ($config['password'] ?? '');
+
+        if (strcasecmp($host, (string) config('database.connections.mysql.host')) !== 0
+            || $port !== (int) config('database.connections.mysql.port')) {
+            return ['success' => false, 'error' => 'The MySQL destination must match the server DB_HOST and DB_PORT settings.'];
+        }
 
         if (empty($database) || ! preg_match('/^[a-zA-Z0-9_]+$/', $database)) {
             return ['success' => false, 'error' => 'Database name must be alphanumeric and may only contain underscores.'];
@@ -278,17 +276,15 @@ class InstallerService
                 PDO::ATTR_TIMEOUT => 4,
             ]);
 
-            // Ensure database exists or create it
-            $safeDbName = str_replace('`', '``', $database);
-            $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$safeDbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-
-            // Connect to specific database
-            $pdo->exec("USE `{$safeDbName}`");
+            if ($createDatabase) {
+                $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+                $pdo->exec("USE `{$database}`");
+            }
             $pdo->query('SELECT 1');
 
             return [
                 'success' => true,
-                'message' => "MySQL connection verified. Database [{$database}] is ready on {$host}:{$port}.",
+                'message' => 'MySQL connection verified. Server credentials accepted.',
             ];
         } catch (Throwable $e) {
             // Do not reflect driver/host:port detail: it turns this endpoint into a

@@ -2,7 +2,12 @@
 .gitignore
 .gitattributes
 .agents
-.env
+.env*
+!.env.example
+.aws
+.codex
+.tokens-code
+storage/installer
 .mcp.json
 .phpunit.result.cache
 .venv
@@ -15,6 +20,7 @@ node_modules
 vendor
 public/build
 public/hot
+bootstrap/cache/*.php
 storage/installed
 storage/install.lock
 storage/logs/*.log
