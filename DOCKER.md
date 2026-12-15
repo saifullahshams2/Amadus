@@ -21,17 +21,8 @@ git clone https://github.com/saifullahshams2/Amadus.git --depth=1
 cd Amadus
 ```
 
-Using the published image:
-
 ```bash
 docker compose up -d
-docker compose exec amadus php artisan app:install
-```
-
-Building from this checkout:
-
-```bash
-docker compose up -d --build
 docker compose exec amadus php artisan app:install
 ```
 

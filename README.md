@@ -65,12 +65,7 @@ Or use Docker Compose — first clone the repository:
 git clone https://github.com/saifullahshams2/Amadus.git --depth=1
 cd Amadus
 
-# Option A — pull the published image
 docker compose up -d
-docker compose exec amadus php artisan app:install
-
-# Option B — build from source
-docker compose up -d --build
 docker compose exec amadus php artisan app:install
 ```
 
