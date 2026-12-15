@@ -59,9 +59,12 @@ docker run -d --name amadus -p 9090:9090 \
 docker exec -it amadus php artisan app:install
 ```
 
-Or use Docker Compose:
+Or use Docker Compose — first clone the repository:
 
 ```bash
+git clone https://github.com/saifullahshams2/Amadus.git --depth=1
+cd Amadus
+
 # Option A — pull the published image
 docker compose up -d
 docker compose exec amadus php artisan app:install

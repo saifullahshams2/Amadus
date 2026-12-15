@@ -14,6 +14,13 @@ docker exec -it amadus php artisan app:install
 
 ## Quick install with Docker Compose
 
+Clone the repository (`https://github.com/saifullahshams2/Amadus.git`), then run one of the options below:
+
+```bash
+git clone https://github.com/saifullahshams2/Amadus.git --depth=1
+cd Amadus
+```
+
 Using the published image:
 
 ```bash
