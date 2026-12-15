@@ -12,6 +12,8 @@ if [ ! -f .env ]; then
             exit 1
         fi
         cp .env.example storage/installer/.env
+        # The container serves on port 9090, not the local development port 8000.
+        sed -i 's|^APP_URL=.*|APP_URL=http://localhost:9090|' storage/installer/.env
     fi
     ln -sf storage/installer/.env .env
 fi
