@@ -35,7 +35,7 @@ class InstallAppCommand extends Command
     public function handle(InstallerService $installerService): int
     {
         $this->info('====================================================');
-        $this->info('  Amadus Platform & Cash-Register Installer         ');
+        $this->info('  Amadus Installer                                  ');
         $this->info('====================================================');
 
         if ($installerService->isInstalled() && ! $this->option('force')) {
