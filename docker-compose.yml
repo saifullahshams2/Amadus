@@ -1,6 +1,9 @@
 services:
   amadus:
+    image: ghcr.io/saifullahshams2/amadus:latest
     build: .
+    # `docker compose up -d` pulls the published image when available;
+    # use `docker compose up -d --build` to rebuild from this checkout.
     environment:
       INSTALLER_TOKEN: ${INSTALLER_TOKEN:-}
     # Default database is SQLite (zero configuration).

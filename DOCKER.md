@@ -2,7 +2,26 @@
 
 Amadus is packaged as a lightweight **Alpine-based PHP 8.5 + Nginx** container image listening on port **9090**.
 
-## Start from this checkout
+## Quick install with `docker run`
+
+```bash
+docker run -d --name amadus -p 9090:9090 \
+  -v amadus_storage:/var/www/html/storage \
+  -v amadus_database:/var/www/html/database \
+  ghcr.io/saifullahshams2/amadus:latest
+docker exec -it amadus php artisan app:install
+```
+
+## Quick install with Docker Compose
+
+Using the published image:
+
+```bash
+docker compose up -d
+docker compose exec amadus php artisan app:install
+```
+
+Building from this checkout:
 
 ```bash
 docker compose up -d --build
@@ -11,7 +30,16 @@ docker compose exec amadus php artisan app:install
 
 The service listens on port 9090 and stores its SQLite database and installation configuration on the Compose volumes. The CLI prompts for the account password.
 
-For browser setup, supply a random `INSTALLER_TOKEN` in the Compose environment before starting the container. Open `/install` over HTTPS, enter `installer` as the username and the token as the password. Remove the token from the environment after provisioning.
+## MySQL with Docker Compose
+
+Uncomment the `mysql` service and the `DB_*` environment variables in `docker-compose.yml`, then start the stack and run the installer:
+
+```bash
+docker compose up -d
+docker compose exec amadus php artisan app:install
+```
+
+For browser setup, supply a random `INSTALLER_TOKEN` in the environment before starting the container. Open `/install` over HTTPS, enter `installer` as the username and the token as the password. Remove the token from the environment after provisioning.
 
 ## Upgrade an existing installation
 

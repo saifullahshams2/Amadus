@@ -49,14 +49,31 @@ Replicates the authentic **Amadus Selling Platform Connect** cryptic terminal ex
 
 ## 🐳 Docker Deployment (Fastest)
 
-From this checkout, build the PHP 8.5 and Nginx image and provision the account locally. The default database is SQLite.
+Run the prebuilt image from GHCR (default database is SQLite):
 
 ```bash
+docker run -d --name amadus -p 9090:9090 \
+  -v amadus_storage:/var/www/html/storage \
+  -v amadus_database:/var/www/html/database \
+  ghcr.io/saifullahshams2/amadus:latest
+docker exec -it amadus php artisan app:install
+```
+
+Or use Docker Compose:
+
+```bash
+# Option A — pull the published image
+docker compose up -d
+docker compose exec amadus php artisan app:install
+
+# Option B — build from source
 docker compose up -d --build
 docker compose exec amadus php artisan app:install
 ```
 
-For browser setup over HTTPS, set a random `INSTALLER_TOKEN` before starting Compose. Sign in to the installer prompt as `installer` with that token. MySQL setup uses the destination configured in `DB_HOST` and `DB_PORT`.
+Then open `http://localhost:9090`.
+
+For browser setup over HTTPS, set a random `INSTALLER_TOKEN` before starting. Sign in to the installer prompt as `installer` with that token. MySQL setup uses the destination configured in `DB_HOST` and `DB_PORT`.
 
 👉 **Full Docker & Docker Compose guide (including MySQL & reverse proxy setup):** [DOCKER.md](DOCKER.md)
 
